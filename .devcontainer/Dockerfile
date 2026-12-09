@@ -1,4 +1,4 @@
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:26.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt update && apt install -y --no-install-recommends \
@@ -6,6 +6,8 @@ RUN apt update && apt install -y --no-install-recommends \
     curl \
     git \
     build-essential \
+    openssh-client \
+    gnupg2 \
     pkg-config \
     openssl \
     libssl-dev \
@@ -34,8 +36,8 @@ RUN \
     make && \
     make install
 
-ARG JWT_CPP_VERSION=0.7.1
-ARG JWT_CPP_SHA256=d45894f57437ce45233cfe0e07383c4e1f32f969edfd8df8347e177b13bf74e5
+ARG JWT_CPP_VERSION=0.7.3
+ARG JWT_CPP_SHA256=a1a42bdb432b5a8bb1e3a0bca4c67d3f5c2296effb9cae55df3c248d2674637a
 RUN \
     mkdir -p /src/jwt-cpp && \
     cd /src/jwt-cpp && \
@@ -46,27 +48,14 @@ RUN \
     cmake --build build && \
     cmake --install build
 
-
-FROM builder AS devcontainer
-
-RUN userdel -r ubuntu
-
-ARG USER_NAME=user
-ARG USER_UID=1000
-ARG USER_GID=$USER_UID
-
-RUN groupadd --gid $USER_GID $USER_NAME
-RUN useradd --uid $USER_UID --gid $USER_GID -m $USER_NAME
-
 RUN cat > /etc/sudoers.d/user <<EOF
 user ALL=(ALL:ALL) NOPASSWD: ALL
 EOF
 
-USER user
-
-RUN mkdir -p /home/user/softhsm/tokens
-RUN cat > /home/user/softhsm/softhsm.conf <<EOF
-directories.tokendir = /home/user/softhsm/tokens
+RUN mkdir -p /home/ubuntu/softhsm/tokens
+RUN cat > /home/ubuntu/softhsm/softhsm.conf <<EOF
+directories.tokendir = /home/ubuntu/softhsm/tokens
 EOF
+RUN chown ubuntu:ubuntu -R /home/ubuntu/softhsm
 
-ENV SOFTHSM2_CONF=/home/user/softhsm/softhsm.conf
+ENV SOFTHSM2_CONF=/home/ubuntu/softhsm/softhsm.conf
